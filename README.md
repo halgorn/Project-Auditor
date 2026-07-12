@@ -1,2 +1,319 @@
-# Project-Auditor
-An AI-powered project auditing platform that automatically analyzes UI, UX, functionality, consistency, accessibility, performance, and code quality across your entire application.
+# 🔎 Project Auditor
+
+> **Your AI Quality Engineer.**
+
+Automatically analyze your entire application and discover broken features, inconsistent UX, dead code, accessibility issues, performance bottlenecks, and technical debt before your users do.
+
+---
+
+## Why?
+
+AI-generated software is faster to build than ever.
+
+Unfortunately, it also introduces new problems:
+
+- Buttons that do nothing
+- Missing loading indicators
+- Inconsistent user experience
+- Duplicate components
+- Dead code
+- Broken workflows
+- Missing feedback
+- Accessibility issues
+- Visual inconsistencies
+- Forgotten TODOs
+- Technical debt
+
+Project Auditor automatically scans your project and tells you exactly what needs attention.
+
+---
+
+# Features
+
+## 🖥 UI Audit
+
+- Detect broken buttons
+- Missing loading indicators
+- Missing progress bars
+- Missing feedback
+- Empty states
+- Broken dialogs
+- Navigation issues
+
+---
+
+## 🎨 UX Audit
+
+Analyze consistency across the entire application.
+
+Checks:
+
+- Colors
+- Typography
+- Icons
+- Padding
+- Spacing
+- Disabled states
+- Hover states
+- Dark Mode
+- Responsive layouts
+
+---
+
+## ⚙ Functional Audit
+
+Automatically validates:
+
+- Buttons
+- Forms
+- Dialogs
+- APIs
+- CRUD operations
+- Navigation
+- User flows
+
+---
+
+## 🚀 Smart Explorer
+
+Powered by Playwright.
+
+Automatically:
+
+- Opens every page
+- Clicks every button
+- Fills forms
+- Tests menus
+- Navigates through the application
+- Captures screenshots
+- Detects runtime failures
+
+---
+
+## 🧠 AI Consistency Engine
+
+Learns your application's behavior.
+
+Example:
+
+Every **Scan** button should:
+
+✅ Disable itself
+
+✅ Show a spinner
+
+✅ Display progress
+
+✅ Show a success message
+
+If one page behaves differently...
+
+Project Auditor reports it automatically.
+
+---
+
+## 🔍 Static Analysis
+
+Detects:
+
+- Dead code
+- Duplicate components
+- Unused files
+- Unused routes
+- TODO/FIXME
+- Hardcoded secrets
+- Duplicate APIs
+- Large files
+- Circular dependencies
+
+---
+
+## 📈 Performance
+
+Monitor:
+
+- CPU
+- RAM
+- Memory leaks
+- Startup time
+- Response time
+- Exceptions
+- Logs
+
+---
+
+## ♿ Accessibility
+
+Powered by axe-core.
+
+Checks:
+
+- WCAG
+- ARIA
+- Contrast
+- Keyboard navigation
+- Screen reader support
+- Focus order
+
+---
+
+## 📸 Visual Regression
+
+Compare screenshots between versions and detect:
+
+- Layout shifts
+- Missing components
+- Broken spacing
+- Unexpected UI changes
+
+---
+
+## 📊 Dashboard
+
+```text
+Project Health
+
+95%
+
+UI
+
+91%
+
+UX
+
+82%
+
+Performance
+
+98%
+
+Accessibility
+
+94%
+
+Consistency
+
+76%
+
+Security
+
+100%
+```
+
+---
+
+# Example Report
+
+```text
+Memory Cleaner
+
+Status
+
+Incomplete
+
+Problems
+
+• Missing loading spinner
+
+• Button stays enabled
+
+• No progress feedback
+
+Priority
+
+HIGH
+
+Estimated Fix
+
+5 minutes
+```
+
+---
+
+# Architecture
+
+```text
+                Project Auditor
+
+                    Scanner
+                       │
+       ┌───────────────┼───────────────┐
+       │               │               │
+ Static Analyzer   Runtime Tests   Smart Explorer
+       │               │               │
+       └───────────────┼───────────────┘
+                       │
+           AI Consistency Engine
+                       │
+        HTML • Markdown • Dashboard
+```
+
+---
+
+# Roadmap
+
+## v1
+
+- Project Scanner
+- Static Analysis
+- Playwright Explorer
+- HTML Reports
+- Markdown Reports
+
+## v2
+
+- Local AI Support (Ollama)
+- GitHub Action
+- VSCode Extension
+- CI/CD Integration
+
+## v3
+
+- Auto Fix Suggestions
+- Auto Pull Requests
+- Auto Refactoring
+- Unity Support
+- Electron Support
+- Desktop Applications
+
+---
+
+# Tech Stack
+
+- Python
+- FastAPI
+- React
+- Playwright
+- Tree-sitter
+- Ruff
+- SQLite
+- Ollama
+- axe-core
+
+---
+
+# License
+
+MIT
+
+---
+
+# Contributing
+
+Contributions are welcome!
+
+Feel free to open issues, submit pull requests, or suggest new auditing modules.
+
+---
+
+# Vision
+
+Project Auditor aims to become the **standard quality assurance platform for AI-generated software**.
+
+Instead of asking an LLM to analyze thousands of lines of code, developers receive an automated, structured audit highlighting the highest-priority issues first.
+
+Build faster.
+
+Ship better.
+
+Sleep peacefully.
