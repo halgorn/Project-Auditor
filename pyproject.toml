@@ -12,6 +12,7 @@ dependencies = [
     "axe-playwright-python>=0.1.7",
     "pillow>=10.0",
     "psutil>=5.9",
+    "pygobject>=3.50; sys_platform == 'linux'",
 ]
 
 [project.scripts]

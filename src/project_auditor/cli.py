@@ -10,6 +10,7 @@ from project_auditor.core.application.project_scanner import ProjectScanner
 from project_auditor.core.application.static_analyzer import StaticAnalyzer
 from project_auditor.core.domain.models import Issue, ProjectProfile, Severity
 from project_auditor.core.infrastructure.consistency_checker import ConsistencyEngine
+from project_auditor.core.infrastructure.desktop_explorer import DesktopExplorer
 from project_auditor.core.infrastructure.detectors import DEFAULT_DETECTORS
 from project_auditor.core.infrastructure.duplication_rules import DEFAULT_DUPLICATION_RULES
 from project_auditor.core.infrastructure.rules import DEFAULT_RULES
@@ -134,14 +135,17 @@ def monitor(
 
 @app.command()
 def explore(
-    url: str = typer.Argument(..., help="URL of the running application to explore"),
+    target: str = typer.Argument(..., help="URL of a running web app, or pid of a running desktop app"),
     as_json: bool = typer.Option(False, "--json", help="Output raw JSON instead of tables"),
     screenshot_dir: Path | None = typer.Option(
-        None, "--screenshot-dir", help="Directory to save a full-page screenshot into"
+        None, "--screenshot-dir", help="Directory to save a full-page screenshot into (web apps only)"
     ),
 ) -> None:
-    """Launch a running web app and click through its buttons (Smart Explorer)."""
-    result = SmartExplorer().explore(url, screenshot_dir=screenshot_dir)
+    """Click through a running app's buttons — web (Playwright) or desktop (AT-SPI), auto-detected."""
+    if target.isdigit():
+        result = DesktopExplorer().explore(int(target))
+    else:
+        result = SmartExplorer().explore(target, screenshot_dir=screenshot_dir)
 
     if as_json:
         console.print_json(data=_explore_to_dict(result))

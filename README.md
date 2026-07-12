@@ -55,6 +55,9 @@ project-auditor scan .  --report audit.html   # .md / .html / .sarif / .pdf
 # click through a running web app (Smart Explorer + axe accessibility scan)
 project-auditor explore http://localhost:3000 --screenshot-dir ./screenshots
 
+# click through a running desktop app instead (AT-SPI, Linux Qt/GTK — pass its pid)
+project-auditor explore <pid>
+
 # compare two screenshots for visual regressions
 project-auditor visual-diff before.png after.png --threshold 0.01 --diff-output diff.png
 
@@ -303,6 +306,7 @@ Estimated Fix
 - Project Scanner (Git, Docker, CI/CD, Node, React, Angular, Electron, Python, Unity, Qt, ASP.NET, Flutter detection)
 - Static Analysis (TODO/FIXME, hardcoded secrets, unused imports, commented-out code, dead functions/classes, duplicate files, orphan assets)
 - Smart Explorer (Playwright click-through + axe-core accessibility scan)
+- Desktop Smart Explorer (AT-SPI click-through for Linux Qt/GTK apps — pass a pid instead of a URL; flags missing accessible names and dead clicks, no accessibility scan or screenshot yet)
 - Visual Regression (screenshot diffing)
 - Runtime Analysis (CPU/RAM/thread sampling, memory & thread leak heuristics, sustained high-CPU, crash detection)
 - Consistency Engine (heuristic: flags buttons with the same label behaving differently — disable/spinner state — across pages)
@@ -325,7 +329,7 @@ Estimated Fix
 - Auto Refactoring
 - Unity Support
 - Electron Support
-- Desktop Applications
+- Desktop Applications (Windows UI Automation / macOS NSAccessibility — Linux AT-SPI covered in v1)
 
 ---
 
