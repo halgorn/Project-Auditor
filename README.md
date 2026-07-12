@@ -58,6 +58,9 @@ project-auditor explore http://localhost:3000 --screenshot-dir ./screenshots
 # compare two screenshots for visual regressions
 project-auditor visual-diff before.png after.png --threshold 0.01 --diff-output diff.png
 
+# explore multiple pages and flag buttons that behave inconsistently across them
+project-auditor consistency http://localhost:3000/a http://localhost:3000/b
+
 # per-category health score (Security, Consistency, Accessibility, UI, Performance)
 project-auditor dashboard .
 
@@ -302,12 +305,13 @@ Estimated Fix
 - Smart Explorer (Playwright click-through + axe-core accessibility scan)
 - Visual Regression (screenshot diffing)
 - Runtime Analysis (CPU/RAM sampling, leak & high-CPU heuristics)
+- Consistency Engine (heuristic: flags buttons with the same label behaving differently — disable/spinner state — across pages)
 - Dashboard (per-category health score: Security, Consistency, Accessibility, UI, Performance)
 - Markdown / HTML / SARIF / PDF Reports
 
 ## v2
 
-- AI Consistency Engine (LLM-based cross-page UX pattern learning — needs a model provider, deferred until one is chosen)
+- LLM-based Consistency Engine (semantic pattern learning beyond disable/spinner heuristics — needs a model provider, deferred until one is chosen)
 - Audit-packs plugin system
 - Local AI Support (Ollama)
 - GitHub Action

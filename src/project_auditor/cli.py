@@ -9,6 +9,7 @@ from rich.table import Table
 from project_auditor.core.application.project_scanner import ProjectScanner
 from project_auditor.core.application.static_analyzer import StaticAnalyzer
 from project_auditor.core.domain.models import Issue, ProjectProfile, Severity
+from project_auditor.core.infrastructure.consistency_checker import ConsistencyEngine
 from project_auditor.core.infrastructure.detectors import DEFAULT_DETECTORS
 from project_auditor.core.infrastructure.rules import DEFAULT_RULES
 from project_auditor.core.infrastructure.runtime_monitor import RuntimeMonitor
@@ -73,6 +74,24 @@ def dashboard(
         return
 
     _print_dashboard(issues)
+
+
+@app.command()
+def consistency(
+    urls: list[str] = typer.Argument(..., help="Two or more URLs of pages to explore and compare"),
+    as_json: bool = typer.Option(False, "--json", help="Output raw JSON instead of a table"),
+) -> None:
+    """Explore multiple pages and flag buttons that behave inconsistently across them (AI Consistency Engine)."""
+    explorer = SmartExplorer()
+    results = tuple(explorer.explore(url) for url in urls)
+    issues = ConsistencyEngine().check(results)
+
+    if as_json:
+        console.print_json(data=_issues_to_list(issues))
+        return
+
+    console.print(f"[bold]Compared {len(urls)} page(s)[/bold]")
+    _print_issues_table(issues)
 
 
 @app.command()

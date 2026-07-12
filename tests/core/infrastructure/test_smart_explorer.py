@@ -43,3 +43,11 @@ def test_explore_saves_full_page_screenshot(tmp_path: Path) -> None:
 
     assert result.screenshot is not None
     assert result.screenshot.exists()
+
+def test_explore_captures_button_signature_with_label() -> None:
+    html = "<html><body><button>Save</button></body></html>"
+
+    result = SmartExplorer().explore(_data_url(html))
+
+    assert len(result.button_signatures) == 1
+    assert result.button_signatures[0].label == "Save"
