@@ -301,7 +301,7 @@ Estimated Fix
 ## v1 ✅ implemented
 
 - Project Scanner (Git, Docker, CI/CD, Node, React, Angular, Electron, Python, Unity, Qt, ASP.NET, Flutter detection)
-- Static Analysis (TODO/FIXME, hardcoded secrets, unused imports)
+- Static Analysis (TODO/FIXME, hardcoded secrets, unused imports, commented-out code, dead functions/classes, duplicate files, orphan assets)
 - Smart Explorer (Playwright click-through + axe-core accessibility scan)
 - Visual Regression (screenshot diffing)
 - Runtime Analysis (CPU/RAM sampling, leak & high-CPU heuristics)

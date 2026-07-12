@@ -11,6 +11,7 @@ from project_auditor.core.application.static_analyzer import StaticAnalyzer
 from project_auditor.core.domain.models import Issue, ProjectProfile, Severity
 from project_auditor.core.infrastructure.consistency_checker import ConsistencyEngine
 from project_auditor.core.infrastructure.detectors import DEFAULT_DETECTORS
+from project_auditor.core.infrastructure.duplication_rules import DEFAULT_DUPLICATION_RULES
 from project_auditor.core.infrastructure.rules import DEFAULT_RULES
 from project_auditor.core.infrastructure.runtime_monitor import RuntimeMonitor
 from project_auditor.core.infrastructure.smart_explorer import ExplorationResult, SmartExplorer
@@ -23,6 +24,8 @@ from project_auditor.reporting.sarif import render_sarif
 
 app = typer.Typer(help="Project Auditor — Your AI Quality Engineer.")
 console = Console()
+
+_STATIC_ANALYSIS_RULES = DEFAULT_RULES + DEFAULT_DUPLICATION_RULES
 
 _SEVERITY_STYLE = {Severity.HIGH: "bold red", Severity.MEDIUM: "yellow", Severity.LOW: "dim"}
 _SEVERITY_RANK = {Severity.HIGH: 0, Severity.MEDIUM: 1, Severity.LOW: 2}
@@ -39,7 +42,7 @@ def scan(
     """Detect the project's stack and run static analysis on it."""
     root = path.resolve()
     profile = ProjectScanner(DEFAULT_DETECTORS).scan(root)
-    issues = StaticAnalyzer(DEFAULT_RULES).analyze(root)
+    issues = StaticAnalyzer(_STATIC_ANALYSIS_RULES).analyze(root)
 
     if report is not None:
         if report.suffix == ".pdf":
@@ -66,7 +69,7 @@ def dashboard(
 ) -> None:
     """Print the project's health score by category (Security, Accessibility, UI, ...)."""
     root = path.resolve()
-    issues = StaticAnalyzer(DEFAULT_RULES).analyze(root)
+    issues = StaticAnalyzer(_STATIC_ANALYSIS_RULES).analyze(root)
     scores = compute_health(issues)
 
     if as_json:

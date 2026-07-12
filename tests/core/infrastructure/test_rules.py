@@ -1,6 +1,12 @@
 from pathlib import Path
 
-from project_auditor.core.infrastructure.rules import SecretsRule, TodoFixmeRule, UnusedImportsRule
+from project_auditor.core.infrastructure.rules import (
+    CommentedCodeRule,
+    DeadCodeRule,
+    SecretsRule,
+    TodoFixmeRule,
+    UnusedImportsRule,
+)
 
 
 def test_todo_fixme_rule_reports_marker_with_detail(tmp_path: Path) -> None:
@@ -77,3 +83,40 @@ def test_unused_imports_rule_skips_non_python_files(tmp_path: Path) -> None:
     file = tmp_path / "notes.txt"
     file.write_text("import os\n")
     assert UnusedImportsRule().analyze(tmp_path, [file]) == []
+
+def test_commented_code_rule_flags_code_like_comment(tmp_path: Path) -> None:
+    file = tmp_path / "mod.py"
+    file.write_text("# print('debug')\nx = 1\n")
+
+    issues = CommentedCodeRule().analyze(tmp_path, [file])
+
+    assert len(issues) == 1
+    assert issues[0].line == 1
+
+
+def test_commented_code_rule_ignores_prose_comments(tmp_path: Path) -> None:
+    file = tmp_path / "mod.py"
+    file.write_text("# this module handles config loading\nx = 1\n")
+    assert CommentedCodeRule().analyze(tmp_path, [file]) == []
+
+
+def test_dead_code_rule_flags_unreferenced_function(tmp_path: Path) -> None:
+    file = tmp_path / "mod.py"
+    file.write_text("def helper():\n    return 1\n\ndef main():\n    return 2\n\nmain()\n")
+
+    issues = DeadCodeRule().analyze(tmp_path, [file])
+
+    assert len(issues) == 1
+    assert "helper" in issues[0].message
+
+
+def test_dead_code_rule_ignores_referenced_function(tmp_path: Path) -> None:
+    file = tmp_path / "mod.py"
+    file.write_text("def helper():\n    return 1\n\nhelper()\n")
+    assert DeadCodeRule().analyze(tmp_path, [file]) == []
+
+
+def test_dead_code_rule_skips_decorated_and_test_functions(tmp_path: Path) -> None:
+    file = tmp_path / "mod.py"
+    file.write_text("@app.route('/x')\ndef view():\n    pass\n\ndef test_something():\n    pass\n")
+    assert DeadCodeRule().analyze(tmp_path, [file]) == []

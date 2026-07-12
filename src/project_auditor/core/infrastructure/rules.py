@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import ast
 import re
+from collections import Counter
+from functools import lru_cache
 from pathlib import Path
 
 from project_auditor.core.domain.models import Issue, Severity
@@ -11,6 +13,14 @@ from project_auditor.core.domain.ports import AnalysisRule
 _MAX_SCAN_SIZE = 1_000_000
 
 _TODO_FIXME = re.compile(r"\b(TODO|FIXME)\b[:\s]*(.*)")
+_WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+
+_COMMENT_LINE = re.compile(r"^\s*(?:#|//)\s*(.+)$")
+_CODE_LIKE_COMMENT = re.compile(
+    r"^(import |from |def |class |function\s*\(|const |let |var |if\s*\(|for\s*\(|while\s*\("
+    r"|return\b|print\(|console\.log\(|public |private |static )"
+)
+_COMMENTED_CODE_EXTENSIONS = {".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".cs", ".cpp", ".c", ".go"}
 
 _SECRET_PATTERNS = (
     ("aws-access-key-id", re.compile(r"AKIA[0-9A-Z]{16}")),
@@ -22,6 +32,9 @@ _SECRET_PATTERNS = (
 )
 
 
+# ponytail: cache decoded text per file since 7 rules re-read the same files
+# within one analyze() run — a fresh process per CLI invocation keeps this bounded.
+@lru_cache(maxsize=None)
 def _read_text(file: Path) -> str | None:
     try:
         if file.stat().st_size > _MAX_SCAN_SIZE:
@@ -79,6 +92,38 @@ class SecretsRule(AnalysisRule):
                                 line=lineno,
                             )
                         )
+        return issues
+
+
+class CommentedCodeRule(AnalysisRule):
+    """Flags comment lines whose content looks like a leftover code statement."""
+
+    name = "commented-out-code"
+
+    def analyze(self, root: Path, files: list[Path]) -> list[Issue]:
+        issues: list[Issue] = []
+        for file in files:
+            if file.suffix not in _COMMENTED_CODE_EXTENSIONS:
+                continue
+            text = _read_text(file)
+            if text is None:
+                continue
+            for lineno, line in enumerate(text.splitlines(), start=1):
+                match = _COMMENT_LINE.match(line)
+                if not match:
+                    continue
+                content = match.group(1).strip()
+                if not _CODE_LIKE_COMMENT.match(content):
+                    continue
+                issues.append(
+                    Issue(
+                        rule=self.name,
+                        severity=Severity.LOW,
+                        message=f"Commented-out code: {content[:80]}",
+                        file=file.relative_to(root),
+                        line=lineno,
+                    )
+                )
         return issues
 
 
@@ -154,8 +199,88 @@ class UnusedImportsRule(AnalysisRule):
         return names
 
 
+class DeadCodeRule(AnalysisRule):
+    """Flags top-level Python functions/classes whose name never appears anywhere
+    else in the project (definition line is the only occurrence).
+
+    ponytail: whole-project string search, not a call graph — catches the
+    common "defined once, referenced nowhere" case but misses dynamic dispatch
+    (getattr, string-based routing) and only looks at Python. Decorated
+    definitions, dunder methods, and test_* functions are skipped since
+    frameworks/pytest call those without a direct name reference. A real
+    call-graph (Tree-sitter/Semgrep) would close the remaining gaps; add if
+    this proves noisy.
+    """
+
+    name = "dead-code"
+
+    def analyze(self, root: Path, files: list[Path]) -> list[Issue]:
+        definitions = self._collect_definitions(files)
+        if not definitions:
+            return []
+
+        counts = self._count_occurrences(files, definitions.keys())
+
+        return [
+            Issue(
+                rule=self.name,
+                severity=Severity.LOW,
+                message=f"{kind} '{name}' is defined but never referenced elsewhere in the project",
+                file=file.relative_to(root),
+                line=lineno,
+            )
+            for name, (file, lineno, kind) in definitions.items()
+            if counts.get(name, 0) <= 1
+        ]
+
+    @staticmethod
+    def _collect_definitions(files: list[Path]) -> dict[str, tuple[Path, int, str]]:
+        definitions: dict[str, tuple[Path, int, str]] = {}
+        for file in files:
+            if file.suffix != ".py":
+                continue
+            text = _read_text(file)
+            if text is None:
+                continue
+            try:
+                tree = ast.parse(text, filename=str(file))
+            except SyntaxError:
+                continue
+
+            for node in tree.body:
+                if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                    continue
+                if node.decorator_list:
+                    continue  # framework/pytest hooks are called without a direct name reference
+                if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                    if node.name.startswith("test_") or (node.name.startswith("__") and node.name.endswith("__")):
+                        continue
+                    definitions[node.name] = (file, node.lineno, "Function")
+                else:
+                    definitions[node.name] = (file, node.lineno, "Class")
+        return definitions
+
+    @staticmethod
+    def _count_occurrences(files: list[Path], names) -> Counter[str]:
+        # ponytail: tokenize once and set-lookup instead of one huge alternation
+        # regex — findall with thousands of alternatives is O(n*k) per file and
+        # dominates runtime on large projects; tokenizing is a single O(n) pass.
+        candidates = set(names)
+        counts: Counter[str] = Counter()
+        for file in files:
+            text = _read_text(file)
+            if text is None:
+                continue
+            for word in _WORD.findall(text):
+                if word in candidates:
+                    counts[word] += 1
+        return counts
+
+
 DEFAULT_RULES: tuple[AnalysisRule, ...] = (
     TodoFixmeRule(),
     SecretsRule(),
+    CommentedCodeRule(),
     UnusedImportsRule(),
+    DeadCodeRule(),
 )
