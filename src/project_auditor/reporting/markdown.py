@@ -1,12 +1,21 @@
 from __future__ import annotations
 
 from project_auditor.core.domain.models import Issue, ProjectProfile, Severity
+from project_auditor.reporting.dashboard import compute_health, overall_score
 
 _SEVERITY_RANK = {Severity.HIGH: 0, Severity.MEDIUM: 1, Severity.LOW: 2}
 
 
 def render_markdown(profile: ProjectProfile, issues: tuple[Issue, ...]) -> str:
-    lines = ["# Project Audit Report", "", f"**Root:** `{profile.root}`", "", "## Detected Stack", ""]
+    scores = compute_health(issues)
+    lines = ["# Project Audit Report", "", f"**Root:** `{profile.root}`", "", "## Project Health", ""]
+    lines.append(f"**Overall: {overall_score(scores):.0f}%**")
+    lines.append("")
+    lines.append("| Category | Score |")
+    lines.append("|---|---|")
+    for category, score in scores.items():
+        lines.append(f"| {category} | {score:.0f}% |")
+    lines += ["", "## Detected Stack", ""]
 
     if profile.detections:
         lines.append("| Stack | Category | Confidence | Evidence |")

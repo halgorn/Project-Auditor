@@ -11,10 +11,13 @@ from project_auditor.core.application.static_analyzer import StaticAnalyzer
 from project_auditor.core.domain.models import Issue, ProjectProfile, Severity
 from project_auditor.core.infrastructure.detectors import DEFAULT_DETECTORS
 from project_auditor.core.infrastructure.rules import DEFAULT_RULES
+from project_auditor.core.infrastructure.runtime_monitor import RuntimeMonitor
 from project_auditor.core.infrastructure.smart_explorer import ExplorationResult, SmartExplorer
 from project_auditor.core.infrastructure.visual_diff import VisualRegressionChecker
+from project_auditor.reporting.dashboard import compute_health, overall_score
 from project_auditor.reporting.html import render_html
 from project_auditor.reporting.markdown import render_markdown
+from project_auditor.reporting.pdf import render_pdf
 from project_auditor.reporting.sarif import render_sarif
 
 app = typer.Typer(help="Project Auditor — Your AI Quality Engineer.")
@@ -29,7 +32,7 @@ def scan(
     path: Path = typer.Argument(Path("."), help="Path to the project to scan"),
     as_json: bool = typer.Option(False, "--json", help="Output raw JSON instead of tables"),
     report: Path | None = typer.Option(
-        None, "--report", help="Write an audit report to this path (.md, .html, or .sarif)"
+        None, "--report", help="Write an audit report to this path (.md, .html, .sarif, or .pdf)"
     ),
 ) -> None:
     """Detect the project's stack and run static analysis on it."""
@@ -38,17 +41,68 @@ def scan(
     issues = StaticAnalyzer(DEFAULT_RULES).analyze(root)
 
     if report is not None:
-        renderers = {".html": render_html, ".sarif": render_sarif}
-        render = renderers.get(report.suffix, render_markdown)
-        report.write_text(render(profile, issues), encoding="utf-8")
+        if report.suffix == ".pdf":
+            report.write_bytes(render_pdf(profile, issues))
+        else:
+            renderers = {".html": render_html, ".sarif": render_sarif}
+            render = renderers.get(report.suffix, render_markdown)
+            report.write_text(render(profile, issues), encoding="utf-8")
         console.print(f"[green]Report written to {report}[/green]")
 
     if as_json:
         console.print_json(data=_scan_to_dict(profile, issues))
         return
 
+    _print_dashboard(issues)
     _print_stack_table(profile)
     _print_issues_table(issues)
+
+
+@app.command()
+def dashboard(
+    path: Path = typer.Argument(Path("."), help="Path to the project to score"),
+    as_json: bool = typer.Option(False, "--json", help="Output raw JSON instead of a table"),
+) -> None:
+    """Print the project's health score by category (Security, Accessibility, UI, ...)."""
+    root = path.resolve()
+    issues = StaticAnalyzer(DEFAULT_RULES).analyze(root)
+    scores = compute_health(issues)
+
+    if as_json:
+        console.print_json(data={"overall": overall_score(scores), "categories": scores})
+        return
+
+    _print_dashboard(issues)
+
+
+@app.command()
+def monitor(
+    pid: int = typer.Argument(..., help="Process ID of the running application to monitor"),
+    duration: float = typer.Option(10.0, help="How long to sample, in seconds"),
+    as_json: bool = typer.Option(False, "--json", help="Output raw JSON instead of a table"),
+) -> None:
+    """Sample CPU/RAM of a running process and flag leaks or sustained high CPU (Runtime Analysis)."""
+    report = RuntimeMonitor().monitor(pid, duration_s=duration)
+
+    if as_json:
+        console.print_json(
+            data={
+                "pid": report.pid,
+                "samples": [
+                    {"elapsed_s": s.elapsed_s, "cpu_percent": s.cpu_percent, "rss_mb": s.rss_mb}
+                    for s in report.samples
+                ],
+                "issues": _issues_to_list(report.issues),
+            }
+        )
+        return
+
+    console.print(f"[bold]Monitored pid {report.pid}[/bold] — {len(report.samples)} sample(s)")
+    if report.samples:
+        avg_cpu = sum(s.cpu_percent for s in report.samples) / len(report.samples)
+        peak_rss = max(s.rss_mb for s in report.samples)
+        console.print(f"Average CPU: {avg_cpu:.1f}%  Peak RSS: {peak_rss:.1f}MB")
+    _print_issues_table(report.issues)
 
 
 @app.command()
@@ -92,6 +146,17 @@ def visual_diff(
         console.print("[green]No visual differences found.[/green]")
         return
     _print_issues_table(issues)
+
+
+def _print_dashboard(issues: tuple[Issue, ...]) -> None:
+    scores = compute_health(issues)
+    table = Table(title=f"Project Health — Overall: {overall_score(scores):.0f}%")
+    table.add_column("Category")
+    table.add_column("Score")
+    for category, score in scores.items():
+        style = "bold red" if score < 50 else "yellow" if score < 80 else "green"
+        table.add_row(category, f"[{style}]{score:.0f}%[/{style}]")
+    console.print(table)
 
 
 def _print_stack_table(profile: ProjectProfile) -> None:

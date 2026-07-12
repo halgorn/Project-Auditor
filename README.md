@@ -50,13 +50,19 @@ playwright install chromium   # only needed for `explore`
 # scan any project's stack + static analysis issues
 project-auditor scan /path/to/project
 project-auditor scan .  --json
-project-auditor scan .  --report audit.html   # .md / .html / .sarif
+project-auditor scan .  --report audit.html   # .md / .html / .sarif / .pdf
 
 # click through a running web app (Smart Explorer + axe accessibility scan)
 project-auditor explore http://localhost:3000 --screenshot-dir ./screenshots
 
 # compare two screenshots for visual regressions
 project-auditor visual-diff before.png after.png --threshold 0.01 --diff-output diff.png
+
+# per-category health score (Security, Consistency, Accessibility, UI, Performance)
+project-auditor dashboard .
+
+# sample CPU/RAM of a running process for a fixed window, flag leaks / sustained high CPU
+project-auditor monitor <pid> --duration 10
 ```
 
 Run `project-auditor --help` or `project-auditor <command> --help` for full options.
@@ -295,10 +301,14 @@ Estimated Fix
 - Static Analysis (TODO/FIXME, hardcoded secrets, unused imports)
 - Smart Explorer (Playwright click-through + axe-core accessibility scan)
 - Visual Regression (screenshot diffing)
-- Markdown / HTML / SARIF Reports
+- Runtime Analysis (CPU/RAM sampling, leak & high-CPU heuristics)
+- Dashboard (per-category health score: Security, Consistency, Accessibility, UI, Performance)
+- Markdown / HTML / SARIF / PDF Reports
 
 ## v2
 
+- AI Consistency Engine (LLM-based cross-page UX pattern learning — needs a model provider, deferred until one is chosen)
+- Audit-packs plugin system
 - Local AI Support (Ollama)
 - GitHub Action
 - VSCode Extension
