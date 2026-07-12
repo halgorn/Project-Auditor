@@ -10,6 +10,7 @@ from project_auditor.core.domain.models import Issue, Severity
 # ponytail: flat thresholds, not adaptive baselines — good enough to catch
 # obvious leaks/CPU hogs during a short manual audit run; tune per-project if noisy.
 _LEAK_GROWTH_THRESHOLD = 0.20
+_THREAD_LEAK_GROWTH_THRESHOLD = 0.20
 _HIGH_CPU_THRESHOLD = 90.0
 
 
@@ -18,6 +19,7 @@ class RuntimeSample:
     elapsed_s: float
     cpu_percent: float
     rss_mb: float
+    threads: int
 
 
 @dataclass(frozen=True)
@@ -28,7 +30,7 @@ class RuntimeReport:
 
 
 class RuntimeMonitor:
-    """Samples CPU and RSS memory of a running process over a fixed window."""
+    """Samples CPU, RSS memory and thread count of a running process over a fixed window."""
 
     def __init__(self, interval_s: float = 0.5) -> None:
         self._interval_s = interval_s
@@ -42,33 +44,67 @@ class RuntimeMonitor:
         while time.monotonic() - start < duration_s:
             time.sleep(self._interval_s)
             elapsed = time.monotonic() - start
-            cpu = process.cpu_percent(interval=None)
-            rss_mb = process.memory_info().rss / (1024 * 1024)
-            samples.append(RuntimeSample(elapsed_s=elapsed, cpu_percent=cpu, rss_mb=rss_mb))
+            try:
+                cpu = process.cpu_percent(interval=None)
+                rss_mb = process.memory_info().rss / (1024 * 1024)
+                threads = process.num_threads()
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                issues = self._detect_issues(pid, samples) + (self._crash_issue(pid, elapsed),)
+                return RuntimeReport(pid=pid, samples=tuple(samples), issues=issues)
+            samples.append(RuntimeSample(elapsed_s=elapsed, cpu_percent=cpu, rss_mb=rss_mb, threads=threads))
 
         issues = self._detect_issues(pid, samples)
         return RuntimeReport(pid=pid, samples=tuple(samples), issues=issues)
 
     @staticmethod
-    def _detect_issues(pid: int, samples: list[RuntimeSample]) -> tuple[Issue, ...]:
+    def _crash_issue(pid: int, elapsed_s: float) -> Issue:
+        return Issue(
+            rule="runtime:crash",
+            severity=Severity.HIGH,
+            message=f"Process exited after {elapsed_s:.1f}s, before the monitoring window completed",
+            file=f"pid:{pid}",
+        )
+
+    @staticmethod
+    def _growth(values: list[float]) -> tuple[float, float, float]:
+        """Returns (ratio, first_half_avg, second_half_avg) for a series split in half."""
+        midpoint = len(values) // 2
+        first_half_avg = sum(values[:midpoint]) / midpoint
+        second_half = values[midpoint:]
+        second_half_avg = sum(second_half) / len(second_half)
+        ratio = (second_half_avg - first_half_avg) / first_half_avg if first_half_avg > 0 else 0.0
+        return ratio, first_half_avg, second_half_avg
+
+    @classmethod
+    def _detect_issues(cls, pid: int, samples: list[RuntimeSample]) -> tuple[Issue, ...]:
         if len(samples) < 2:
             return ()
 
         issues: list[Issue] = []
 
-        midpoint = len(samples) // 2
-        first_half_avg = sum(s.rss_mb for s in samples[:midpoint]) / midpoint
-        second_half = samples[midpoint:]
-        second_half_avg = sum(s.rss_mb for s in second_half) / len(second_half)
-        if first_half_avg > 0 and (second_half_avg - first_half_avg) / first_half_avg > _LEAK_GROWTH_THRESHOLD:
+        rss_ratio, rss_first, rss_second = cls._growth([s.rss_mb for s in samples])
+        if rss_ratio > _LEAK_GROWTH_THRESHOLD:
             issues.append(
                 Issue(
                     rule="runtime:memory-leak",
                     severity=Severity.HIGH,
                     message=(
-                        f"RSS memory grew {((second_half_avg - first_half_avg) / first_half_avg):.0%} "
-                        f"during the monitoring window ({first_half_avg:.1f}MB -> {second_half_avg:.1f}MB) "
-                        f"— possible memory leak"
+                        f"RSS memory grew {rss_ratio:.0%} during the monitoring window "
+                        f"({rss_first:.1f}MB -> {rss_second:.1f}MB) — possible memory leak"
+                    ),
+                    file=f"pid:{pid}",
+                )
+            )
+
+        thread_ratio, thread_first, thread_second = cls._growth([float(s.threads) for s in samples])
+        if thread_ratio > _THREAD_LEAK_GROWTH_THRESHOLD:
+            issues.append(
+                Issue(
+                    rule="runtime:thread-leak",
+                    severity=Severity.HIGH,
+                    message=(
+                        f"Thread count grew {thread_ratio:.0%} during the monitoring window "
+                        f"({thread_first:.0f} -> {thread_second:.0f}) — possible thread leak"
                     ),
                     file=f"pid:{pid}",
                 )

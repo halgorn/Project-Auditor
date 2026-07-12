@@ -304,7 +304,7 @@ Estimated Fix
 - Static Analysis (TODO/FIXME, hardcoded secrets, unused imports, commented-out code, dead functions/classes, duplicate files, orphan assets)
 - Smart Explorer (Playwright click-through + axe-core accessibility scan)
 - Visual Regression (screenshot diffing)
-- Runtime Analysis (CPU/RAM sampling, leak & high-CPU heuristics)
+- Runtime Analysis (CPU/RAM/thread sampling, memory & thread leak heuristics, sustained high-CPU, crash detection)
 - Consistency Engine (heuristic: flags buttons with the same label behaving differently — disable/spinner state — across pages)
 - Dashboard (per-category health score: Security, Consistency, Accessibility, UI, Performance)
 - Markdown / HTML / SARIF / PDF Reports

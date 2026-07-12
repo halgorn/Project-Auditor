@@ -103,7 +103,7 @@ def monitor(
     duration: float = typer.Option(10.0, help="How long to sample, in seconds"),
     as_json: bool = typer.Option(False, "--json", help="Output raw JSON instead of a table"),
 ) -> None:
-    """Sample CPU/RAM of a running process and flag leaks or sustained high CPU (Runtime Analysis)."""
+    """Sample CPU/RAM/threads of a running process and flag leaks, crashes, or sustained high CPU (Runtime Analysis)."""
     report = RuntimeMonitor().monitor(pid, duration_s=duration)
 
     if as_json:
@@ -111,7 +111,12 @@ def monitor(
             data={
                 "pid": report.pid,
                 "samples": [
-                    {"elapsed_s": s.elapsed_s, "cpu_percent": s.cpu_percent, "rss_mb": s.rss_mb}
+                    {
+                        "elapsed_s": s.elapsed_s,
+                        "cpu_percent": s.cpu_percent,
+                        "rss_mb": s.rss_mb,
+                        "threads": s.threads,
+                    }
                     for s in report.samples
                 ],
                 "issues": _issues_to_list(report.issues),
