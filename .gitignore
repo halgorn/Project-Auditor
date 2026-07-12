@@ -1,0 +1,19 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.coverage
+htmlcov/
+
+node_modules/
+package.json
+package-lock.json
+
+# local tooling, not part of the project
+.claude/
+.serena/
+.tokensave/

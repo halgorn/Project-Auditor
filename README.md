@@ -28,6 +28,43 @@ Project Auditor automatically scans your project and tells you exactly what need
 
 ---
 
+# Install
+
+Requires Python 3.13+ and [uv](https://docs.astral.sh/uv/).
+
+```bash
+# global CLI, usable from any project on your machine
+uv tool install --python 3.13 --editable .
+
+# or, local dev venv
+uv venv --python 3.13
+uv pip install -e ".[dev]"
+playwright install chromium   # only needed for `explore`
+```
+
+---
+
+# Usage
+
+```bash
+# scan any project's stack + static analysis issues
+project-auditor scan /path/to/project
+project-auditor scan .  --json
+project-auditor scan .  --report audit.html   # .md / .html / .sarif
+
+# click through a running web app (Smart Explorer + axe accessibility scan)
+project-auditor explore http://localhost:3000 --screenshot-dir ./screenshots
+
+# compare two screenshots for visual regressions
+project-auditor visual-diff before.png after.png --threshold 0.01 --diff-output diff.png
+```
+
+Run `project-auditor --help` or `project-auditor <command> --help` for full options.
+
+> Note: only what's marked `v1` below is implemented today — see [Roadmap](#roadmap).
+
+---
+
 # Features
 
 ## 🖥 UI Audit
@@ -252,13 +289,13 @@ Estimated Fix
 
 # Roadmap
 
-## v1
+## v1 ✅ implemented
 
-- Project Scanner
-- Static Analysis
-- Playwright Explorer
-- HTML Reports
-- Markdown Reports
+- Project Scanner (Git, Docker, CI/CD, Node, React, Angular, Electron, Python, Unity, Qt, ASP.NET, Flutter detection)
+- Static Analysis (TODO/FIXME, hardcoded secrets, unused imports)
+- Smart Explorer (Playwright click-through + axe-core accessibility scan)
+- Visual Regression (screenshot diffing)
+- Markdown / HTML / SARIF Reports
 
 ## v2
 
